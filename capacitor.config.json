@@ -1,0 +1,20 @@
+{
+  "appId": "com.rattil.quran",
+  "appName": "رتّل",
+  "webDir": "dist",
+  "backgroundColor": "#1f3f77",
+  "android": {
+    "allowMixedContent": false
+  },
+  "ios": {
+    "contentInset": "never"
+  },
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "css"
+    },
+    "LocalNotifications": {
+      "iconColor": "#1F3F77"
+    }
+  }
+}
