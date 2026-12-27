@@ -7,14 +7,14 @@ const DEFAULTS = {
   page: 1, ayah: null,
   theme: 'auto', view: 'page', fontSize: 28, reciter: 'husary',
   rate: 1, repeatAyah: 1, repeatRange: 1, gap: 0,
-  fixMode: 'instant',      // instant: يوقف ويُسمع الحصري | quiet: يلوّن دون مقاطعة
-  fixPlay: 'phrase',       // phrase | ayah | word
+  fixMode: 'instant',      // instant: كالشيخ، يوقف ولا يمرّر الآية حتى تصح | quiet: يلوّن دون مقاطعة
+  fixPlay: 'ayah',         // ما يتلوه الحصري في المرة الثانية: ayah | phrase | word
   fixVoice: 'husary',      // husary | muallim
   tajweed: false, hide: false, micTip: false,
   tafsir: 'muyassar', awake: true,
   bookmarks: [], notes: {}, khatmas: [], mistakes: {}, dhikr: {}, downloads: {}, sessions: [],
 }
-export const S = structuredClone(DEFAULTS)
+export const S = { ...structuredClone(DEFAULTS), ver: 1 }
 export const native = Capacitor.isNativePlatform()
 
 export async function loadStore() {
@@ -22,6 +22,7 @@ export async function loadStore() {
   try { raw = localStorage.getItem(KEY) } catch {}
   if (!raw && native) { try { raw = (await Preferences.get({ key: KEY })).value } catch {} }
   if (raw) { try { Object.assign(S, JSON.parse(raw)) } catch {} }
+  if (S.ver < 2) { S.fixPlay = 'ayah'; S.ver = 2 } // الإصدار الأول كان يُسمع ما بين وقفين
 }
 let t
 export function save(patch) {

@@ -24,6 +24,10 @@ for (const [s, from, to] of [[1, 1, 7], [36, 1, 12], [67, 1, 6], [112, 1, 4], [2
   const A = []; for (let a = from; a <= to; a++) A.push(await ayah(s, a))
   const ok = await run(s, from, to, join(A)); clean++; falseN += ok.bad.length
   console.log(`سليمة ${s}:${from}-${to} وصل إلى ${ok.last?.ayah}:${ok.last?.word}، إنذارات: ${ok.bad.join('، ') || 'لا شيء'}`)
+  { // ترك آية كاملة
+    const r = await run(s, from, to, join(A.filter((_, k) => k !== 1))), hit = r.bad.some((m) => +m.split(' ')[1].split(':')[0] === from + 1)
+    total++; caught += hit; console.log(`  ترك الآية ${s}:${from + 1} -> ${hit ? 'كُشف' : 'لم يُكشف'} [${r.bad.join('، ')}]`)
+  }
   for (let a = from; a <= Math.min(to, from + 3); a++) {
     const g = seg(s, a); if (g.length < 4) continue
     const k = Math.floor(g.length / 2), x = g[k], y = g[0], pcm = A[a - from]

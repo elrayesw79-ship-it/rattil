@@ -56,8 +56,8 @@ function bindSeg(root, f) {
     if (k in S) save({ [k]: val }); f?.(k, val)
   })
 }
-const FIX = () => `<h3>عند الخطأ</h3>${seg('fixMode', S.fixMode, [['instant', 'أوقفني وأسمعني'], ['quiet', 'لوّن ولا تقاطعني']])}
-  <h3>ما يُسمعه الحصري</h3>${seg('fixPlay', S.fixPlay, [['phrase', 'بين وقفين'], ['ayah', 'الآية كاملة'], ['word', 'الكلمة وحدها']])}
+const FIX = () => `<h3>عند الخطأ</h3>${seg('fixMode', S.fixMode, [['instant', 'أوقفني كالشيخ'], ['quiet', 'لوّن ولا تقاطعني']])}<p class="dim">كالشيخ: «حسبك» عند الخطأ الأول لتعيد الآية، فإن أخطأت ثانية تلاها الحصري، ولا تنتقل حتى تصح.</p>
+  <h3>ما يتلوه الحصري عند الخطأ الثاني</h3>${seg('fixPlay', S.fixPlay, [['ayah', 'الآية كاملة'], ['phrase', 'بين وقفين'], ['word', 'الكلمة وحدها']])}
   <h3>تلاوة الحصري</h3>${seg('fixVoice', S.fixVoice, [['husary', 'المرتّل'], ['muallim', 'المصحف المعلّم']])}`
 function reciteSheet(i) {
   let from = i; const a = ayahOf(i)

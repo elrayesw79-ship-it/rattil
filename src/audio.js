@@ -142,6 +142,17 @@ export async function correction(pos, i, how = S.fixPlay, voice = S.fixVoice) {
   try { await playOne(voice, i, my, { t0, t1 }) } finally { player.fix = false; if (my === token) stop() }
   return my === token - 1
 }
+/** تنبيه صوتي قصير محفوظ داخل التطبيق (حسبك، أعد، أحسنت) */
+export async function say(name) {
+  stop(); unlock(); const my = ++token, el = A[cur]
+  delete el.dataset.k; el.playbackRate = 1; el.src = `./voice/${name}.mp3`
+  await new Promise((ok) => {
+    const end = () => { clearInterval(p); clearTimeout(t); el.onended = el.onerror = null; ok() }
+    const p = setInterval(() => my !== token && end(), 100), t = setTimeout(end, 9000)
+    el.onended = el.onerror = end; el.play().catch(end)
+  })
+  return my === token
+}
 let sleepT
 export function sleepAt(min) { clearTimeout(sleepT); sleepT = 0; if (min) sleepT = setTimeout(stop, min * 60000) }
 function session() {
