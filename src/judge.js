@@ -9,6 +9,10 @@ export function swapAt(exp = '', obs = '') {
   const a = [...exp], b = [...obs]; if (a.length !== b.length) return -1
   const d = a.flatMap((c, i) => (c === b[i] ? [] : [i])); return d.length === 1 ? d[0] : -1
 }
+/** المسموع يحوي حروف الكلمة متتابعة، أي أن المحرك يحكم على الكلمة نفسها لا على جارتها */
+const inside = (exp = '', obs = '') => { const c = (s) => s.replace(/[aiuāīū]/g, ''); return c(obs).includes(c(exp)) }
+/** شدة أول الكلمة من الإدغام مثل «طِبَاقٗا مَّا»: تسقط إذا وقف القارئ قبلها، وهذا صواب */
+const fromJoin = (w = '') => /^[\u0621-\u064a][\u064b-\u0650]*\u0651/.test(w) && (w.match(/\u0651/g) ?? []).length === 1
 export function stops(e, level) {
   const { cls, state, conf = 1 } = e, sure = state === 'confirmed'
   if (WORDS.includes(cls)) return sure || !!e.due
@@ -19,7 +23,7 @@ export function stops(e, level) {
   if (PAIRS.includes(cls)) return sure || (state === 'uncertain' && conf >= 0.8)
   if (cls === 'consonant_other') return sure && conf >= 0.9 && swapAt(e.exp, e.obs) >= 0
   if (cls === 'long_vowel') return sure
-  if (cls === 'missing_shadda') return sure && conf >= 0.9
+  if (cls === 'missing_shadda') return sure && conf >= 0.9 && inside(e.exp, e.obs) && !fromJoin(e.text)
   return level === 'tajweed' && sure && conf >= 0.8
 }
 const V = { a: 'فتحة', i: 'كسرة', u: 'ضمة', ā: 'ألف مد', ī: 'ياء مد', ū: 'واو مد' }
