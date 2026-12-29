@@ -22,7 +22,7 @@ export function createHost(post) {
         if (id !== sid || e.type === 'capabilities') return
         post(e.type === 'position'
           ? { type: 'pos', id, state: e.state, word: e.observed[0]?.word ?? null }
-          : { type: 'check', id, key: e.id, state: e.state, cls: e.errorClass, due: !!e.due, word: e.location })
+          : { type: 'check', id, key: e.id, state: e.state, cls: e.errorClass, due: !!e.due, word: e.location, conf: e.confidence, exp: e.expected, obs: e.observed })
       })
       post({ type: 'started', id })
     },

@@ -10,7 +10,8 @@ const DEFAULTS = {
   fixMode: 'instant',      // instant: كالشيخ، يوقف ولا يمرّر الآية حتى تصح | quiet: يلوّن دون مقاطعة
   fixPlay: 'ayah',         // ما يتلوه الحصري في المرة الثانية: ayah | phrase | word
   fixVoice: 'husary',      // husary | muallim
-  tajweed: false, hide: false, micTip: false,
+  level: 'pron',           // ما يوقف عنده: words | pron (الحركات والحروف) | tajweed
+  hide: false, micTip: false,
   tafsir: 'muyassar', awake: true,
   bookmarks: [], notes: {}, khatmas: [], mistakes: {}, dhikr: {}, downloads: {}, sessions: [],
 }
@@ -23,6 +24,7 @@ export async function loadStore() {
   if (!raw && native) { try { raw = (await Preferences.get({ key: KEY })).value } catch {} }
   if (raw) { try { Object.assign(S, JSON.parse(raw)) } catch {} }
   if (S.ver < 2) { S.fixPlay = 'ayah'; S.ver = 2 } // الإصدار الأول كان يُسمع ما بين وقفين
+  if (S.ver < 3) { S.fixMode = 'instant'; S.ver = 3 } // صار التوقف يشمل النطق
 }
 let t
 export function save(patch) {

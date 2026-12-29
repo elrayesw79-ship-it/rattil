@@ -4,15 +4,15 @@ import * as audio from './audio.js'
 import { S, save } from './store.js'
 import { Q, ayahOf, ayahStart, ayahEnd, ayahAtPos, ayahIndex, fromEngine, surahName, word, num, ayahText } from './quran.js'
 import { view, paint, show } from './mushaf.js'
+import { stops, policy as levelPolicy, detail } from './judge.js'
 import { el, $, icon, toast, sheet, esc } from './ui.js'
 
 const KIND = {
   wrong_word: 'كلمة مختلفة', omitted_word: 'كلمة منسيّة', added_word: 'كلمة زائدة', skipped_passage: 'موضع متروك',
   missing_shadda: 'شدّة ناقصة', madd_natural: 'مقدار المد', tafkheem: 'تفخيم أو ترقيق', ghunna: 'غنّة', qalqalah: 'قلقلة',
-  short_vowel: 'حركة', long_vowel: 'حرف مد', vowel_length: 'طول الحركة',
+  short_vowel: 'خطأ في الحركة', long_vowel: 'خطأ في حرف المد', vowel_length: 'طول الحركة',
 }
-export const kind = (c) => KIND[c] ?? (c.startsWith('consonant') ? 'مخرج حرف' : 'لفظ')
-const MEM = new Set(['wrong_word', 'omitted_word', 'added_word', 'skipped_passage'])
+export const kind = (c) => KIND[c] ?? (c.startsWith('consonant') ? 'خطأ في نطق حرف' : 'خطأ في اللفظ')
 let R = null, bar, host, done = () => {}
 export const reciting = () => !!R
 export function initRecite(h, onend) { host = h; done = onend; eng.setHandlers(onEvent, (p) => R && status(p.stage === 'model' ? `تنزيل محرك التصحيح ${num(Math.round(p.f * 100))}٪` : 'تجهيز المحرك')) }
@@ -21,7 +21,7 @@ export async function begin(from) {
   if (R) return
   audio.stop(); audio.unlock()
   const { s } = ayahOf(from), to = Q.sFirst[s - 1] + Q.S[s - 1][3] - 1
-  R = { s, heard: false, start: from, from, to, last: ayahStart(from) - 1, far: ayahStart(from) - 1, found: new Map(), log: [], busy: true, tries: new Map(), t0: Date.now() }
+  R = { s, at: from - 1, start: from, from, to, last: ayahStart(from) - 1, far: ayahStart(from) - 1, found: new Map(), log: [], busy: true, tries: new Map(), t0: Date.now() }
   view.sel = -1; view.err.clear(); view.hide = S.hide ? { from: ayahStart(from), to: ayahEnd(to), seen: ayahStart(from) - 1 } : null
   document.body.classList.add('reciting')
   bar = el(`<div class="rec" role="region" aria-label="تصحيح التلاوة">
@@ -46,8 +46,8 @@ export async function begin(from) {
 }
 function listenFrom(i) {
   const a = ayahOf(i), b = ayahOf(R.to)
-  R.from = i; R.busy = false; R.found.clear(); R.last = ayahStart(i) - 1; R.heard = false; R.ending = false
-  const policy = { confirm: S.fixMode === 'instant' ? { after: 'next-word' } : { after: 'delay', ms: 2500 }, pronunciation: S.tajweed }
+  R.from = i; R.busy = false; R.found.clear(); R.last = ayahStart(i) - 1; R.at = i - 1; R.ending = false
+  const policy = { confirm: S.fixMode === 'instant' ? { after: 'next-word' } : { after: 'delay', ms: 2500 }, pronunciation: levelPolicy(S.level) }
   R.id = eng.listen({ surah: a.s, fromAyah: a.a, toAyah: b.a }, policy)
   status(R.tries.get(i) ? `أعد الآية ${num(a.a)}` : `اقرأ من الآية ${num(a.a)}`)
 }
@@ -64,9 +64,9 @@ export function onEvent(m) {
     if (m.state !== 'locked' || !m.word) return
     const pos = fromEngine(m.word), i = ayahAtPos(pos)
     if (pos < ayahStart(R.start) || pos >= ayahEnd(R.to)) return
-    // بعد التنبيه لا يُقبل تجاوز الآية المطلوبة (الآية القصيرة جدًا قد لا يلتقط المحرك موضعها، فيُترك الحكم فيها له)
-    if (strict() && R.tries.get(R.from) && i > R.from && !R.heard && !R.ending && (i > R.from + 1 || ayahEnd(R.from) - ayahStart(R.from) > 2)) return correct(ayahStart(R.from), 'skipped_passage')
-    if (i === R.from) R.heard = true
+    // لا يُقبل تجاوز آية لم تُسمع (في ٢٠٩ آيات متصلة لم يفت المحرك إلا آية من كلمة واحدة، فهي مستثناة)
+    if (strict() && !R.ending) for (let k = R.at + 1; k < i; k++) if (ayahEnd(k) - ayahStart(k) > 1) return correct(ayahStart(k), 'skipped_passage')
+    R.at = Math.max(R.at, i)
     if (i > R.from) passed(i)
     R.last = pos; R.far = Math.max(R.far, pos); view.cur = pos
     if (view.hide) view.hide.seen = Math.max(view.hide.seen, pos)
@@ -77,14 +77,13 @@ export function onEvent(m) {
     return
   }
   if (m.type === 'check') {
-    const pos = fromEngine(m.word), mem = MEM.has(m.cls); m.key = R.id + m.key
-    if (m.state === 'resolved' || m.state === 'uncertain') { if (R.found.delete(m.key)) { const l = R.log.findIndex((x) => x.key === m.key); if (l >= 0) R.log.splice(l, 1); recolor() } return }
-    if (m.state !== 'confirmed' && !(m.due && mem)) return
+    const pos = fromEngine(m.word), stop = stops({ ...m, text: Q.W[pos] }, S.level); m.key = R.id + m.key
+    if (!stop && (m.state === 'resolved' || m.state === 'uncertain')) { if (R.found.delete(m.key)) { const l = R.log.findIndex((x) => x.key === m.key); if (l >= 0) R.log.splice(l, 1); recolor() } return }
+    if (!stop) return
     if (R.found.has(m.key)) return
     R.found.set(m.key, pos)
-    const x = { key: m.key, pos, cls: m.cls, mem }; R.log.push(x)
-    // ملاحظات النطق تجريبية: تُلوَّن فقط ولا توقف القارئ
-    if (strict() && mem && !R.ending) correct(pos, m.cls); else recolor()
+    const x = { key: m.key, pos, cls: m.cls, say: detail(m) }; R.log.push(x)
+    if (strict() && !R.ending) correct(pos, m.cls); else recolor()
   }
 }
 /** اجتاز القارئ ما قبل الآية i دون خطأ جديد: تُحسب أخطاؤه السابقة فيه مصحّحة */
@@ -95,14 +94,14 @@ function recolor() { view.err.clear(); R.log.forEach((x) => !x.fixed && !x.redo 
 async function correct(pos, cls) {
   const i = ayahAtPos(pos), a = ayahOf(i), n = (R.tries.get(i) ?? 0) + 1, first = n === 1
   R.busy = true; eng.drop(); clearTimeout(R.fin); R.tries.set(i, n); navigator.vibrate?.([90, 60, 90])
-  let x = R.log.findLast((y) => y.pos === pos && !y.fixed && !y.redo); if (!x) R.log.push((x = { key: 'gate' + n, pos, cls, mem: true }))
+  let x = R.log.findLast((y) => y.pos === pos && !y.fixed && !y.redo); if (!x) R.log.push((x = { key: 'gate' + n, pos, cls }))
   x.hush = first; recolor()
   view.sel = i; view.cur = first ? -1 : pos; show(first ? ayahStart(i) : pos, true); paint()
   status(first ? 'حسبك' : 'استمع إلى الشيخ الحصري')
   const f = $('.fix', bar); f.hidden = false
   f.innerHTML = first
     ? `<p class="stopw">حسبك</p><p>يوجد خطأ في الآية ${num(a.a)}. أعدها من أولها.</p><div class="row"><button class="btn pri" data-a="again">${icon('mic')}أعد الآن</button></div>`
-    : `<p>${kind(cls)} في الآية ${num(a.a)}</p><p class="fixw">${word(pos)}</p><div class="row"><button class="btn pri" data-a="again">${icon('mic')}أعد الآية</button><button class="btn" data-a="hear">${icon('repeat')}أسمعني ثانية</button></div>`
+    : `<p>${kind(cls)} في الآية ${num(a.a)}${x.say ? `<br><b>${x.say}</b>` : ''}</p><p class="fixw">${word(pos)}</p><div class="row"><button class="btn pri" data-a="again">${icon('mic')}أعد الآية</button><button class="btn" data-a="hear">${icon('repeat')}أسمعني ثانية</button></div>`
   const fx = (R.fix = { pos, i, first }); lift(first ? ayahStart(i) : pos)
   if (!(await audio.say(first ? 'again' : 'listen')) || R?.fix !== fx) return
   first ? later(fx) : hear()
@@ -149,7 +148,7 @@ export async function end(finished = false) {
     await new Promise((ok) => { r.finish = ok; setTimeout(ok, 6000); eng.finish() })
   } else if (r.ending) return
   if (R !== r) return
-  const open = finished && strict() && r.log.filter((x) => x.mem && !x.fixed && !x.redo).sort((a, b) => a.pos - b.pos)[0]
+  const open = finished && strict() && r.log.filter((x) => !x.fixed && !x.redo).sort((a, b) => a.pos - b.pos)[0]
   if (open) return correct(open.pos, open.cls)
   if (finished) r.log.forEach((x) => x.redo && (x.fixed = true))
   const read = r.far - ayahStart(r.start) + 1, log = r.log.slice(), from = r.start, far = r.far
@@ -175,7 +174,7 @@ export function bindMistakes(l) {
 function summary(i0, i1, read, list, finished) {
   const a = ayahOf(i0), b = ayahOf(i1), open = list.filter((x) => !x.fixed).length
   const l = sheet(open ? 'مواضع تحتاج مراجعة' : finished ? 'أحسنت، بارك الله فيك' : 'ملخص التلاوة', `
-    <p class="para">سورة ${surahName(a.s)} من الآية ${num(a.a)} إلى ${num(b.a)}، ${num(read)} كلمة. ${list.length ? `سُجّل ${num(list.length)} ${list.length > 10 ? 'موضعًا' : 'من المواضع'}${list.length - open ? `، صحّحت منها ${num(list.length - open)}` : ''}.` : 'لم يلتقط البرنامج خطأً في الكلمات.'}</p>
+    <p class="para">سورة ${surahName(a.s)} من الآية ${num(a.a)} إلى ${num(b.a)}، ${num(read)} كلمة. ${list.length ? `سُجّل ${num(list.length)} ${list.length > 10 ? 'موضعًا' : 'من المواضع'}${list.length - open ? `، صحّحت منها ${num(list.length - open)}` : ''}.` : 'لم يلتقط البرنامج خطأً.'}</p>
     <ul class="list">${mistakeRows(list)}</ul>
     <p class="dim">التصحيح الآلي يعين على المراجعة ولا يغني عن التلقي عن شيخ متقن.</p>
     <div class="row"><button class="btn pri" data-r>${icon('mic')}أعد التلاوة من الآية ${num(a.a)}</button></div>`)

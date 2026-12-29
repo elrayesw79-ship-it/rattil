@@ -38,16 +38,17 @@ jobs:
         run: |
           gh release view apk >/dev/null 2>&1 || gh release create apk --title "رتّل للأندرويد" --notes "نزّل Rattil.apk وافتحه على الهاتف."
           gh release upload apk Rattil.apk --clobber
-      - name: حزمة متجر Google Play (إن أُضيف مفتاح التوقيع)
+      - name: حزمة متجر Google Play 
         env:
           KEYSTORE_B64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          if [ -z "$KEYSTORE_B64" ]; then echo "لا مفتاح توقيع بعد، تُخطّى حزمة المتجر"; exit 0; fi
-          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.keystore"
-          export KEYSTORE_FILE="$RUNNER_TEMP/release.keystore"
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+            export KEYSTORE_FILE="$RUNNER_TEMP/release.keystore"
+          else echo "لا مفتاح توقيع: تخرج الحزمة غير موقّعة وتوقَّع قبل الرفع"; fi
           cd android && bash ./gradlew bundleRelease --no-daemon
       - uses: actions/upload-artifact@v7
         with: { name: Rattil-play-aab, path: android/app/build/outputs/bundle/release/*.aab, if-no-files-found: ignore }
@@ -73,6 +74,8 @@ jobs:
       - run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg
       - run: npm ci
       - run: npm run test:engine
+      - if: always()
+        run: npm run test:pron
   pages:
     needs: web
     runs-on: ubuntu-latest

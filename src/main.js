@@ -56,7 +56,8 @@ function bindSeg(root, f) {
     if (k in S) save({ [k]: val }); f?.(k, val)
   })
 }
-const FIX = () => `<h3>عند الخطأ</h3>${seg('fixMode', S.fixMode, [['instant', 'أوقفني كالشيخ'], ['quiet', 'لوّن ولا تقاطعني']])}<p class="dim">كالشيخ: «حسبك» عند الخطأ الأول لتعيد الآية، فإن أخطأت ثانية تلاها الحصري، ولا تنتقل حتى تصح.</p>
+const FIX = () => `<h3>يوقفك عند الخطأ في</h3>${seg('level', S.level, [['words', 'الكلمات فقط'], ['pron', 'الكلمات والتشكيل والحروف'], ['tajweed', 'ومعها التجويد']])}<p class="dim">فحص التجويد (المدود والغنة والقلقلة) يخطئ أكثر من غيره، فقد يوقفك وأنت مصيب.</p>
+  <h3>عند الخطأ</h3>${seg('fixMode', S.fixMode, [['instant', 'أوقفني كالشيخ'], ['quiet', 'لوّن ولا تقاطعني']])}<p class="dim">كالشيخ: «حسبك» عند الخطأ الأول لتعيد الآية، فإن أخطأت ثانية تلاها الحصري، ولا تنتقل حتى تصح.</p>
   <h3>ما يتلوه الحصري عند الخطأ الثاني</h3>${seg('fixPlay', S.fixPlay, [['ayah', 'الآية كاملة'], ['phrase', 'بين وقفين'], ['word', 'الكلمة وحدها']])}
   <h3>تلاوة الحصري</h3>${seg('fixVoice', S.fixVoice, [['husary', 'المرتّل'], ['muallim', 'المصحف المعلّم']])}`
 function reciteSheet(i) {
@@ -67,8 +68,7 @@ function reciteSheet(i) {
     <button class="btn pri wide" data-go>${icon('mic')}ابدأ التلاوة</button>
     ${FIX()}
     <h3>التسميع غيبًا</h3>${seg('hide', S.hide, [['false', 'أظهر الآيات'], ['true', 'أخفها حتى أقرأها']])}
-    <h3>ملاحظات النطق والتجويد (تجريبي)</h3>${seg('tajweed', S.tajweed, [['false', 'الكلمات فقط'], ['true', 'الكلمات والنطق']])}
-    <p class="dim">ملاحظات النطق كثيرة الخطأ مع ضوضاء الهاتف، فهي تُلوَّن ولا توقفك. صوتك لا يغادر الهاتف.</p>`)
+    <p class="dim">صوتك لا يغادر الهاتف.</p>`)
   const upd = () => { $('.first', l.n).textContent = ayahText(from).split(' ').slice(0, 7).join(' ') }; upd()
   $('#fa', l.n).onchange = (e) => { from = ayahIndex(a.s, e.target.selectedIndex + 1); upd() }
   bindSeg(l.n); $('[data-go]', l.n).onclick = () => { l.close(); keepAwake(true); R.begin(from) }
