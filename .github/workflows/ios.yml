@@ -1,0 +1,19 @@
+name: فحص نسخة آيفون
+# منفصل عن بناء أندرويد لأن أجهزة ماك في GitHub قد تتأخر
+on:
+  push: { branches: [main, master] }
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: { group: ios, cancel-in-progress: true }
+jobs:
+  ios:
+    strategy: { fail-fast: false, matrix: { os: [macos-26, macos-15-intel] } }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run model && npm run build && npx cap sync ios
+      - name: التحقق من بناء نسخة آيفون (محاكي، بلا توقيع)
+        run: xcodebuild -project ios/App/App.xcodeproj -scheme App -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build | tail -40; exit ${PIPESTATUS[0]}
