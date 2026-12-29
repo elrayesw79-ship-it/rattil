@@ -40,6 +40,7 @@ jobs:
           gh release upload apk Rattil.apk --clobber
       - name: حزمة متجر Google Play 
         env:
+          GH_TOKEN: ${{ github.token }}
           KEYSTORE_B64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
@@ -49,7 +50,9 @@ jobs:
             echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.keystore"
             export KEYSTORE_FILE="$RUNNER_TEMP/release.keystore"
           else echo "لا مفتاح توقيع: تخرج الحزمة غير موقّعة وتوقَّع قبل الرفع"; fi
-          cd android && bash ./gradlew bundleRelease --no-daemon
+          (cd android && bash ./gradlew bundleRelease --no-daemon)
+          [ -n "$KEYSTORE_B64" ] && N=Rattil-play.aab || N=Rattil-unsigned.aab
+          cp android/app/build/outputs/bundle/release/app-release.aab $N && gh release upload apk $N --clobber
       - uses: actions/upload-artifact@v7
         with: { name: Rattil-play-aab, path: android/app/build/outputs/bundle/release/*.aab, if-no-files-found: ignore }
   accuracy:
