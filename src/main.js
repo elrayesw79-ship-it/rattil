@@ -2,6 +2,7 @@ import '@fontsource-variable/readex-pro'
 import '@fontsource-variable/noto-naskh-arabic'
 import './style.css'
 import { App } from '@capacitor/app'
+import { Browser } from '@capacitor/browser'
 import { Share } from '@capacitor/share'
 import { Filesystem, Directory } from '@capacitor/filesystem'
 import { LocalNotifications } from '@capacitor/local-notifications'
@@ -16,6 +17,10 @@ import * as A from './audio.js'
 import * as R from './recite.js'
 import { BOOKS, read, meaning } from './tafsir.js'
 
+const DONATE = 'https://www.paypal.me/WElrayes'
+const COPYRIGHT = 'جميع الحقوق محفوظة \u00a9 د. وائل الريس \u0662\u0660\u0662\u0666'
+const DUA = 'تقبّل الله منه وجعله في ميزان حسناته'
+const openLink = (url) => (native ? Browser.open({ url }).catch(() => toast('تعذّر فتح الرابط')) : window.open(url, '_blank', 'noopener'))
 const app = $('#app'), ref = (i) => { const a = ayahOf(i); return `${surahName(a.s)} ${num(a.a)}` }
 const COLORS = [['1', 'أزرق'], ['2', 'ذهبي'], ['3', 'أخضر'], ['4', 'وردي']]
 const days = (n) => n === 1 ? 'يوم واحد' : n === 2 ? 'يومان' : num(n) + (n <= 10 ? ' أيام' : ' يومًا')
@@ -30,7 +35,7 @@ function theme() {
   if (native) SystemBars.setStyle({ style: SystemBarsStyle.Dark }).catch(() => {})
 }
 function shell() {
-  app.append(el(`<div class="top"><button class="ib" data-n="search" aria-label="بحث">${icon('search')}</button><button class="where" data-n="index"><b></b><small></small></button><button class="ib" data-n="listen" aria-label="استماع">${icon('play')}</button></div>`))
+  app.append(el(`<div class="top"><button class="ib" data-n="search" aria-label="بحث">${icon('search')}</button><button class="where" data-n="index"><b></b><small></small></button><button class="ib" data-n="listen" aria-label="استماع">${icon('play')}</button><button class="ib donate" data-n="donate" aria-label="تبرّع (اختياري)">${icon('heart')}</button></div>`))
   const host = el('<main></main>'); app.append(host)
   app.append(el('<div class="play" hidden></div>'))
   app.append(el(`<nav aria-label="الأقسام"><button data-n="index">${icon('list')}<span>الفهرس</span></button><button data-n="khatma">${icon('khatma')}<span>الختمة</span></button>
@@ -44,7 +49,7 @@ function shell() {
 }
 const NAV = {
   recite: () => reciteSheet(M.view.sel >= 0 && pageOfAyah(M.view.sel) === M.view.page ? M.view.sel : M.firstAyahOnPage()),
-  listen: () => listenSheet(M.firstAyahOnPage()), index, search: searchScreen, khatma, adhkar, more,
+  listen: () => listenSheet(M.firstAyahOnPage()), index, search: searchScreen, khatma, adhkar, more, donate,
 }
 // ---- صحّح تلاوتي
 const seg = (name, cur, opts) => `<div class="seg" role="radiogroup" data-s="${name}">${opts.map(([v, t]) => `<button role="radio" aria-checked="${String(cur) === String(v)}" data-v="${v}">${t}</button>`).join('')}</div>`
@@ -230,21 +235,59 @@ function dhikr(k) {
   c.i.forEach((_, x) => draw(x))
   l.n.addEventListener('click', (e) => { const b = e.target.closest('[data-z]'); if (!b) return; const x = +b.dataset.z, id = `${k}.${x}`, v = S.dhikr[id] ?? 0; S.dhikr[id] = v >= c.i[x][1] ? 0 : v + 1; if (S.dhikr[id] === c.i[x][1]) navigator.vibrate?.(40); save(); draw(x) })
 }
+// ---- التبرع (اختياري)
+function donate() {
+  const l = sheet('تبرّع لدعم التطبيق', `<p class="para">رتّل تطبيق <b>مجاني</b>، والتبرّع <b>اختياري تمامًا</b> ولا يلزمك شيء. من أراد أن يعين على نشره ومواصلة تطويره فجزاه الله خيرًا.</p>
+    <button class="btn pri wide" data-go>${icon('heart')}تبرّع عبر PayPal</button>
+    <p class="dim">يفتح صفحة PayPal في المتصفح. لا يجمع التطبيق أي بيانات دفع.</p>`)
+  $('[data-go]', l.n).onclick = () => { l.close(); openLink(DONATE) }
+}
+// ---- شاشة الأحكام والشروط (تظهر أول مرة) ----
+function gate(done) {
+  const g = el(`<div class="gate" role="dialog" aria-modal="true" aria-label="الأحكام والشروط">
+    <div class="gate-box">
+      <img src="./icon.svg" alt="" width="84" height="84">
+      <h1>رتّل<span class="free">مجاني</span></h1>
+      <p class="sub">مصحف وتصحيح تلاوة بصوت الشيخ محمود خليل الحصري</p>
+      <div class="terms" tabindex="0">
+        <h2>الأحكام والشروط</h2>
+        <p>${COPYRIGHT}.</p>
+        <p>باستخدامك التطبيق فإنك تقرّ بما يلي:</p>
+        <ul>
+          <li>رتّل تطبيق مجاني يُعين على قراءة القرآن ومراجعته، ولا يُباع ولا يُشترى.</li>
+          <li>التصحيح الآلي للتلاوة قد يخطئ أو يفوته خطأ، فهو عون على المراجعة ولا يغني عن التلقّي عن شيخ متقن ولا يُعتمد عليه وحده.</li>
+          <li>صوتك أثناء التصحيح يُعالَج داخل جهازك فقط، ولا يُسجَّل ولا يُرسل إلى أي جهة.</li>
+          <li>العلامات والملاحظات والختمات محفوظة على جهازك، ويُنصح بحفظ نسخة منها.</li>
+          <li>لا يجوز نسخ التطبيق أو بيعه أو نسبته لغير صاحبه.</li>
+          <li>التطبيق يُقدَّم كما هو، دون ضمان، للاستعانة به في الخير.</li>
+        </ul>
+        <p class="dua">${DUA}</p>
+      </div>
+      <label class="agree"><input type="checkbox" id="agree"><span>قرأتُ الأحكام والشروط وأوافق عليها</span></label>
+      <button class="btn pri wide" id="enter" disabled>دخول</button>
+      <p class="cr">${COPYRIGHT}</p>
+    </div></div>`)
+  document.body.append(g)
+  const cb = $('#agree', g), btn = $('#enter', g)
+  cb.onchange = () => { btn.disabled = !cb.checked }
+  btn.onclick = () => { save({ accepted: true }); g.classList.add('out'); setTimeout(() => g.remove(), 220); done() }
+}
 // ---- المزيد
 function more() {
-  const l = screen('المزيد', `<div class="by"><img src="./icon.svg" alt="" width="64" height="64"><div><b>رتّل</b><span>قام على هذا العمل</span><strong>د. وائل الريس</strong></div></div><h3>المظهر</h3>${seg('theme', S.theme, [['auto', 'تلقائي'], ['day', 'نهاري'], ['night', 'ليلي']])}
+  const l = screen('المزيد', `<div class="by"><img src="./icon.svg" alt="" width="64" height="64"><div><b>رتّل</b><span>قام على هذا العمل</span><strong>د. وائل الريس</strong><em class="dua">${DUA}</em></div></div><button class="btn donate-row" data-a="donate">${icon('heart')}تبرّع لدعم التطبيق (اختياري)</button><h3>المظهر</h3>${seg('theme', S.theme, [['auto', 'تلقائي'], ['day', 'نهاري'], ['night', 'ليلي']])}
     <h3>عرض المصحف</h3>${seg('view', S.view, [['page', 'كصفحة المصحف'], ['flow', 'خط مكبّر']])}
     <div class="pick" id="fsz"><label for="fs">حجم الخط المكبّر</label><input id="fs" type="range" min="22" max="56" value="${S.fontSize}"></div>
     <h3>إبقاء الشاشة مضاءة أثناء القراءة</h3>${seg('awake', S.awake, [['true', 'نعم'], ['false', 'لا']])}
     <hr>${FIX()}<hr>
     <h3>آخر جلسات التصحيح</h3>${S.sessions.length ? `<ul class="list plain">${S.sessions.slice(0, 10).map((s) => `<li>${ref(s.from)} إلى ${ref(s.to)}<small>${num(s.words)} كلمة، الأخطاء: ${num(s.bad)}، ${new Date(s.t).toLocaleDateString('ar-EG')}</small></li>`).join('')}</ul>` : '<p class="dim">تظهر هنا جلساتك بعد أول تلاوة.</p>'}
     <h3>نسخة احتياطية</h3><p class="dim">العلامات والملاحظات والختمات وسجل الأخطاء محفوظة على جهازك فقط.</p><div class="row"><button class="btn" data-a="exp">احفظ نسخة</button><button class="btn" data-a="imp">استرجع نسخة</button><input type="file" accept="application/json,.json" hidden></div>
-    <h3>عن البرنامج</h3><p class="dim">نص المصحف برواية حفص عن عاصم وخطه من مجمع الملك فهد لطباعة المصحف الشريف، عبر Quran.ws. الصوت من EveryAyah وتوقيت كلماته من quran-align (CC BY 4.0). التفاسير من مكتبة QUL. الأذكار من حصن المسلم. محرك التصحيح Tilawa (MIT)، ونصه المرجعي من <a href="https://tanzil.net" target="_blank" rel="noopener">Tanzil</a> (CC BY 3.0). صوتك يُعالج داخل الهاتف ولا يُرسل إلى أي جهة.</p>`)
+    <h3>عن البرنامج</h3><p class="dim">نص المصحف برواية حفص عن عاصم وخطه من مجمع الملك فهد لطباعة المصحف الشريف، عبر Quran.ws. الصوت من EveryAyah وتوقيت كلماته من quran-align (CC BY 4.0). التفاسير من مكتبة QUL. الأذكار من حصن المسلم. محرك التصحيح Tilawa (MIT)، ونصه المرجعي من <a href="https://tanzil.net" target="_blank" rel="noopener">Tanzil</a> (CC BY 3.0). صوتك يُعالج داخل الهاتف ولا يُرسل إلى أي جهة.</p><p class="cr">${COPYRIGHT}</p>`)
   bindSeg(l.n, (k) => { if (k === 'theme') theme(); if (k === 'view') M.relayout(); if (k === 'awake') keepAwake() })
   $('#fs', l.n).onchange = (e) => { save({ fontSize: +e.target.value, view: 'flow' }); M.relayout(); l.n.querySelectorAll('[data-s=view] button').forEach((b) => b.setAttribute('aria-checked', b.dataset.v === 'flow')) }
   const f = $('input[type=file]', l.n)
   $('[data-a=imp]', l.n).onclick = () => f.click()
   f.onchange = async () => { try { importData(await f.files[0].text()); theme(); M.refreshMarks(); M.relayout(); l.close(); toast('استُرجعت النسخة') } catch { toast('هذا الملف ليس نسخة من البرنامج') } }
+  $('[data-a=donate]', l.n).onclick = donate
   $('[data-a=exp]', l.n).onclick = async () => {
     const n = 'rattil-backup.json'
     if (native) { try { const { uri } = await Filesystem.writeFile({ directory: Directory.Cache, path: n, data: exportData(), encoding: 'utf8' }); await Share.share({ files: [uri] }) } catch (e) { if (!/cancel/i.test(e.message)) toast('تعذّر حفظ النسخة') } }
@@ -256,6 +299,7 @@ const keepAwake = (force) => (S.awake || force ? KeepAwake.keepAwake() : KeepAwa
 await loadStore(); theme(); matchMedia('(prefers-color-scheme:dark)').addEventListener('change', theme)
 await Promise.all([Qr.loadQuran(), document.fonts.load('40px Hafs', 'بِسۡمِ')])
 shell(); keepAwake()
+if (!S.accepted) gate(() => {})
 if (native) App.addListener('backButton', () => { if (R.reciting()) return R.end(); if (!back()) App.exitApp() })
 else if ('serviceWorker' in navigator && import.meta.env.PROD) navigator.serviceWorker.register('./sw.js').catch(() => {})
 if (import.meta.env.MODE !== 'production' || __TEST__) Object.assign(window, { __t: { M, A, R, Qr, S } })

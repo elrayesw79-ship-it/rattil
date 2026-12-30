@@ -12,6 +12,7 @@ const P = {
   mark: '<path d="M7 4h10v16l-5-4-5 4z"/>', note: '<path d="M5 19l1-4L16 5l3 3L9 18zM14 7l3 3"/>', share: '<path d="M12 15V4M8 8l4-4 4 4M5 13v7h14v-7"/>',
   copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M4 16V4h12"/>', repeat: '<path d="M4 11V9a3 3 0 0 1 3-3h12l-3-3M20 13v2a3 3 0 0 1-3 3H5l3 3"/>',
   khatma: '<circle cx="12" cy="12" r="8.500"/><path d="M12 7v5l3.500 2"/>', dhikr: '<circle cx="12" cy="4.500" r="1.800"/><circle cx="17.500" cy="7" r="1.800"/><circle cx="19" cy="12.500" r="1.800"/><circle cx="16" cy="17.500" r="1.800"/><circle cx="8" cy="17.500" r="1.800"/><circle cx="5" cy="12.500" r="1.800"/><circle cx="6.500" cy="7" r="1.800"/><path d="M12 18.500V22"/>',
+  heart: '<path d="M12 20S4 14.5 4 9a4 4 0 0 1 8-1 4 4 0 0 1 8 1c0 5.5-8 11-8 11z"/>',
   gear: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>', down: '<path d="M12 4v11M8 11l4 4 4-4M5 20h14"/>', trash: '<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>', eye: '<path d="M2.500 12S6 6 12 6s9.500 6 9.500 6-3.500 6-9.500 6-9.500-6-9.500-6z"/><circle cx="12" cy="12" r="2.500"/>',
 }
 export const icon = (n) => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]}</svg>`
