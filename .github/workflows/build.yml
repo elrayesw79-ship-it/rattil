@@ -28,17 +28,7 @@ jobs:
         with: { distribution: temurin, java-version: 21 }
       - run: npm ci
       - run: npm run model && npm run build && npx cap sync android
-      - run: bash ./gradlew assembleDebug --no-daemon
-        working-directory: android
-      - run: cp android/app/build/outputs/apk/debug/app-debug.apk Rattil.apk
-      - uses: actions/upload-artifact@v7
-        with: { name: Rattil-apk, path: Rattil.apk }
-      - name: رابط تنزيل ثابت من صفحة Releases
-        env: { GH_TOKEN: "${{ github.token }}" }
-        run: |
-          gh release view apk >/dev/null 2>&1 || gh release create apk --title "رتّل للأندرويد" --notes "نزّل Rattil.apk وافتحه على الهاتف."
-          gh release upload apk Rattil.apk --clobber
-      - name: حزمة متجر Google Play 
+      - name: بناء نسخة الإصدار
         env:
           GH_TOKEN: ${{ github.token }}
           KEYSTORE_B64: ${{ secrets.KEYSTORE_BASE64 }}
@@ -46,15 +36,17 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
+          # بلا مفتاح في Secrets تخرج الملفات غير موقّعة باسم unsigned، وتوقَّع يدويًا قبل نشرها
           if [ -n "$KEYSTORE_B64" ]; then
             echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.keystore"
             export KEYSTORE_FILE="$RUNNER_TEMP/release.keystore"
-          else echo "لا مفتاح توقيع: تخرج الحزمة غير موقّعة وتوقَّع قبل الرفع"; fi
-          (cd android && bash ./gradlew bundleRelease --no-daemon)
-          [ -n "$KEYSTORE_B64" ] && N=Rattil-play.aab || N=Rattil-unsigned.aab
-          cp android/app/build/outputs/bundle/release/app-release.aab $N && gh release upload apk $N --clobber
-      - uses: actions/upload-artifact@v7
-        with: { name: Rattil-play-aab, path: android/app/build/outputs/bundle/release/*.aab, if-no-files-found: ignore }
+            APK=Rattil.apk; AAB=Rattil-play.aab
+          else APK=Rattil-unsigned.apk; AAB=Rattil-unsigned.aab; fi
+          (cd android && bash ./gradlew assembleRelease bundleRelease --no-daemon)
+          cp android/app/build/outputs/apk/release/*.apk "$APK"
+          cp android/app/build/outputs/bundle/release/*.aab "$AAB"
+          gh release view apk >/dev/null 2>&1 || gh release create apk --title "رتّل للأندرويد" --notes "نزّل Rattil.apk وافتحه على الهاتف."
+          gh release upload apk "$APK" "$AAB" --clobber
   accuracy:
     needs: web
     runs-on: ubuntu-latest

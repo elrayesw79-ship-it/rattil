@@ -232,7 +232,7 @@ function dhikr(k) {
 }
 // ---- المزيد
 function more() {
-  const l = screen('المزيد', `<h3>المظهر</h3>${seg('theme', S.theme, [['auto', 'تلقائي'], ['day', 'نهاري'], ['night', 'ليلي']])}
+  const l = screen('المزيد', `<div class="by"><img src="./icon.svg" alt="" width="64" height="64"><div><b>رتّل</b><span>قام على هذا العمل</span><strong>د. وائل الريس</strong></div></div><h3>المظهر</h3>${seg('theme', S.theme, [['auto', 'تلقائي'], ['day', 'نهاري'], ['night', 'ليلي']])}
     <h3>عرض المصحف</h3>${seg('view', S.view, [['page', 'كصفحة المصحف'], ['flow', 'خط مكبّر']])}
     <div class="pick" id="fsz"><label for="fs">حجم الخط المكبّر</label><input id="fs" type="range" min="22" max="56" value="${S.fontSize}"></div>
     <h3>إبقاء الشاشة مضاءة أثناء القراءة</h3>${seg('awake', S.awake, [['true', 'نعم'], ['false', 'لا']])}
