@@ -6,6 +6,7 @@ import { Q, ayahOf, ayahStart, ayahEnd, ayahAtPos, ayahIndex, fromEngine, surahN
 import { view, paint, show } from './mushaf.js'
 import { stops, policy as levelPolicy, detail } from './judge.js'
 import { el, $, icon, toast, sheet, esc } from './ui.js'
+import { t, trTree } from './strings.js'
 
 const KIND = {
   wrong_word: 'كلمة مختلفة', omitted_word: 'كلمة منسيّة', added_word: 'كلمة زائدة', skipped_passage: 'موضع متروك',
@@ -29,7 +30,7 @@ export async function begin(from) {
     <div class="rec-row"><button class="ib big" data-a="end" aria-label="إنهاء التلاوة">${icon('stop')}</button>
     <div class="rec-mid"><div class="lvl" aria-hidden="true"><i></i></div><p role="status">تجهيز المحرك</p></div>
     <button class="ib big" data-a="hide" aria-pressed="${S.hide}" aria-label="إخفاء الآيات للتسميع">${icon('eye')}</button></div></div>`)
-  host.append(bar); bar.addEventListener('click', onClick); paint(); show(ayahStart(from))
+  host.append(bar); trTree(bar); bar.addEventListener('click', onClick); paint(); show(ayahStart(from))
   const me = R
   try {
     const mic = eng.openMic(); mic.catch(() => {})   // تُطلب داخل اللمسة
@@ -51,7 +52,7 @@ function listenFrom(i) {
   R.id = eng.listen({ surah: a.s, fromAyah: a.a, toAyah: b.a }, policy)
   status(R.tries.get(i) ? `أعد الآية ${num(a.a)}` : `اقرأ من الآية ${num(a.a)}`)
 }
-const status = (t) => { const p = bar && $('.rec-mid p', bar); if (p && p.textContent !== t) p.textContent = t }
+const status = (s) => { const p = bar && $('.rec-mid p', bar); const v = t(s); if (p && p.textContent !== v) p.textContent = v }
 
 const strict = () => S.fixMode === 'instant'
 export function onEvent(m) {
@@ -102,6 +103,7 @@ async function correct(pos, cls) {
   f.innerHTML = first
     ? `<p class="stopw">حسبك</p><p>يوجد خطأ في الآية ${num(a.a)}. أعدها من أولها.</p><div class="row"><button class="btn pri" data-a="again">${icon('mic')}أعد الآن</button></div>`
     : `<p>${kind(cls)} في الآية ${num(a.a)}${x.say ? `<br><b>${x.say}</b>` : ''}</p><p class="fixw">${word(pos)}</p><div class="row"><button class="btn pri" data-a="again">${icon('mic')}أعد الآية</button><button class="btn" data-a="hear">${icon('repeat')}أسمعني ثانية</button></div>`
+  trTree(f)
   const fx = (R.fix = { pos, i, first }); lift(first ? ayahStart(i) : pos)
   if (!(await audio.say(first ? 'again' : 'listen')) || R?.fix !== fx) return
   first ? later(fx) : hear()

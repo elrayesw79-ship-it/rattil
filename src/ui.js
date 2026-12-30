@@ -1,3 +1,4 @@
+import { trTree, t, TR } from './strings.js'
 export const $ = (s, r = document) => r.querySelector(s)
 export const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
 export function el(html) { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild }
@@ -18,7 +19,8 @@ const P = {
 export const icon = (n) => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]}</svg>`
 
 let tt
-export function toast(msg) {
+export function toast(msg0) {
+  const msg = (typeof msg0 === 'string' && TR[msg0]) ? t(msg0) : msg0
   let t = $('#toast'); if (!t) { t = el('<div id="toast" role="status"></div>'); document.body.append(t) }
   t.textContent = msg; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), 2800)
 }
@@ -34,6 +36,7 @@ export function layer(kind, title, body, { onclose, cls = '' } = {}) {
     stack.splice(i, 1); n.classList.remove('on'); setTimeout(() => n.remove(), 220); onclose?.(); prev?.focus?.({ preventScroll: true })
   } }
   n.addEventListener('click', (e) => { if (e.target.closest('[data-close]') || e.target.classList.contains('scrim')) api.close() })
+  trTree(n)
   document.body.append(n); stack.push(api)
   n.offsetWidth; n.classList.add('on'); $('[data-close]', n).focus({ preventScroll: true })
   return api

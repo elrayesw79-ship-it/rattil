@@ -13,7 +13,7 @@ const DEFAULTS = {
   level: 'pron',           // ما يوقف عنده: words | pron (الحركات والحروف) | tajweed
   hide: false, micTip: false,
   tafsir: 'muyassar', awake: true, trans: '',
-  accepted: false,
+  lang: '', accepted: false,
   bookmarks: [], notes: {}, khatmas: [], mistakes: {}, dhikr: {}, downloads: {}, sessions: [],
 }
 export const S = { ...structuredClone(DEFAULTS), ver: 1 }

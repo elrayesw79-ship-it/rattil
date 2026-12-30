@@ -95,3 +95,15 @@ a{color:inherit}
 .trans-by{display:block;color:var(--dim);font-size:12px;margin-top:4px}
 .link{color:var(--lapis);font-weight:600;font-size:13px}
 .tlist b{font-weight:500}.tlist em{margin-inline-start:auto}.tlist em .ic{width:20px;height:20px;color:var(--green)}
+/* شاشة اختيار اللغة */
+.langs{margin:8px 0}
+.langs button{display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:12px 14px;width:100%;min-height:56px}
+.langs b{font-size:18px;font-weight:600}
+.langs small{color:var(--dim);font-size:12px}
+.langs em{margin-inline-start:auto;align-self:center}.langs em .ic{color:var(--green);width:22px;height:22px}
+.langs li{display:flex;align-items:center}
+.lang-screen .gate-box{max-width:460px}
+.lang-screen .langs{max-height:60vh;overflow:auto}
+/* المصحف يبقى من اليمين لليسار مهما كانت لغة الواجهة */
+.scroller{direction:rtl}
+.trans-t[dir=ltr]{text-align:left}

@@ -8,7 +8,7 @@ import { Filesystem, Directory } from '@capacitor/filesystem'
 import { LocalNotifications } from '@capacitor/local-notifications'
 import { KeepAwake } from '@capacitor-community/keep-awake'
 import { SystemBars, SystemBarsStyle } from '@capacitor/core'
-import { S, save, loadStore, native, exportData, importData } from './store.js'
+import { S, save, flush, loadStore, native, exportData, importData } from './store.js'
 import * as Qr from './quran.js'
 import { Q, num, surahName, ayahOf, ayahIndex, ayahStart, ayahEnd, ayahText, pageOfAyah, juzStart, pageAtPos, word, ayahAtPos } from './quran.js'
 import { $, el, esc, icon, toast, sheet, screen, back, closeAll, confirmBox } from './ui.js'
@@ -18,6 +18,7 @@ import * as R from './recite.js'
 import { BOOKS, read, meaning } from './tafsir.js'
 import { LANGS, langByCode } from './i18n.js'
 import { translate, loadLang } from './translation.js'
+import { t, t2, UILANGS, uiDir, trTree } from './strings.js'
 
 const DONATE = 'https://www.paypal.me/WElrayes'
 const COPYRIGHT = 'جميع الحقوق محفوظة \u00a9 د. وائل الريس \u0662\u0660\u0662\u0666'
@@ -30,6 +31,32 @@ const pagesTxt = (n) => n === 1 ? 'صفحة واحدة' : n === 2 ? 'صفحتا�
 const err = (t) => () => toast(t)
 const NOAUDIO = 'تعذّر تشغيل الصوت. تحقّق من الاتصال أو نزّل السورة'
 
+function applyLangDir() {
+  const d = uiDir()
+  document.documentElement.dir = d
+  document.documentElement.lang = S.lang || 'ar'
+  document.body.classList.toggle('ltr-ui', d === 'ltr')
+}
+// شاشة اختيار اللغة عند أول فتح (لغير متقني العربية)
+function langScreen(done) {
+  const g = el(`<div class="gate lang-screen" role="dialog" aria-modal="true" aria-label="Language / اللغة">
+    <div class="gate-box">
+      <img src="./icon.svg" alt="" width="72" height="72">
+      <h1 style="justify-content:center">رتّل</h1>
+      <p class="sub">اختر لغتك · Choose your language</p>
+      <ul class="list langs">${UILANGS.map((l) => `<li><button data-l="${l.c}" dir="${l.dir}"><b>${l.native}</b><small>${l.en}</small></button></li>`).join('')}</ul>
+    </div></div>`)
+  document.body.append(g)
+  g.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-l]'); if (!b) return
+    const code = b.dataset.l
+    // غير العربية: اجعل ترجمة المعاني بلغته افتراضيًا إن توفّرت
+    const patch = { lang: code }
+    if (code !== 'ar' && !S.trans && langByCode[code]) patch.trans = code
+    save(patch); applyLangDir()
+    g.classList.add('out'); setTimeout(() => g.remove(), 220); done()
+  })
+}
 function theme() {
   const dark = S.theme === 'night' || (S.theme === 'auto' && matchMedia('(prefers-color-scheme:dark)').matches)
   document.documentElement.dataset.theme = dark ? 'night' : 'day'
@@ -42,9 +69,10 @@ function shell() {
   app.append(el('<div class="play" hidden></div>'))
   app.append(el(`<nav aria-label="الأقسام"><button data-n="index">${icon('list')}<span>الفهرس</span></button><button data-n="khatma">${icon('khatma')}<span>الختمة</span></button>
     <button class="mic" data-n="recite">${icon('mic')}<span>صحّح تلاوتي</span></button><button data-n="adhkar">${icon('dhikr')}<span>الأذكار</span></button><button data-n="more">${icon('more')}<span>المزيد</span></button></nav>`))
+  trTree(app.querySelector('.top')); trTree(app.querySelector('nav'))
   app.addEventListener('click', (e) => { const n = e.target.closest('[data-n]')?.dataset.n; if (n) NAV[n]() })
   M.initMushaf(host, {
-    onpage(p) { const s = Qr.pageStart(p), a = ayahOf(ayahAtPos(s)); $('.where b').textContent = 'سورة ' + surahName(a.s); $('.where small').textContent = `صفحة ${num(p)}، الجزء ${num(Qr.juzAtPos(s))}` },
+    onpage(p) { const s = Qr.pageStart(p), a = ayahOf(ayahAtPos(s)); $('.where b').textContent = t('سورة') + ' ' + surahName(a.s); $('.where small').textContent = `${t('صفحة')} ${num(p)} · ${t('الجزء')} ${num(Qr.juzAtPos(s))}` },
     ontap(pos) { if (R.reciting()) return; if (pos < 0) { document.body.classList.toggle('bare'); return } ayahSheet(ayahAtPos(pos), pos) },
   })
   R.initRecite(app, () => { keepAwake() })
@@ -254,6 +282,14 @@ function donate() {
     <p class="dim">يفتح صفحة PayPal في المتصفح. لا يجمع التطبيق أي بيانات دفع.</p>`)
   $('[data-go]', l.n).onclick = () => { l.close(); openLink(DONATE) }
 }
+// ---- اختيار لغة التطبيق
+function uiLangPicker() {
+  const l = sheet('App language · لغة التطبيق', `<ul class="list langs">${UILANGS.map((x) => `<li><button data-l="${x.c}" dir="${x.dir}"><b>${x.native}</b><small>${x.en}</small>${(S.lang || 'ar') === x.c ? `<em>${icon('check')}</em>` : ''}</button></li>`).join('')}</ul>`)
+  l.n.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-l]'); if (!b) return
+    if ((S.lang || 'ar') !== b.dataset.l) { save({ lang: b.dataset.l }); flush(); location.reload() } else l.close()
+  })
+}
 // ---- اختيار لغة ترجمة المعاني
 function transPicker(onPick) {
   const rows = [['', 'بلا ترجمة', 'النص العربي وحده']].concat(LANGS.map((l) => [l.c, `${l.native} · ${l.ar}`, l.by]))
@@ -297,7 +333,7 @@ function gate(done) {
 }
 // ---- المزيد
 function more() {
-  const l = screen('المزيد', `<div class="by"><img src="./icon.svg" alt="" width="64" height="64"><div><b>رتّل</b><span>قام على هذا العمل</span><strong>د. وائل الريس</strong><em class="dua">${DUA}</em></div></div><button class="btn donate-row" data-a="donate">${icon('heart')}تبرّع لدعم التطبيق (اختياري)</button><h3>المظهر</h3>${seg('theme', S.theme, [['auto', 'تلقائي'], ['day', 'نهاري'], ['night', 'ليلي']])}
+  const l = screen('المزيد', `<div class="by"><img src="./icon.svg" alt="" width="64" height="64"><div><b>رتّل</b><span>قام على هذا العمل</span><strong>د. وائل الريس</strong><em class="dua">${DUA}</em></div></div><button class="btn donate-row" data-a="donate">${icon('heart')}تبرّع لدعم التطبيق (اختياري)</button><h3>لغة التطبيق · App language</h3><button class="btn wide" data-a="uilang"></button><h3>المظهر</h3>${seg('theme', S.theme, [['auto', 'تلقائي'], ['day', 'نهاري'], ['night', 'ليلي']])}
     <h3>عرض المصحف</h3>${seg('view', S.view, [['page', 'كصفحة المصحف'], ['flow', 'خط مكبّر']])}
     <div class="pick" id="fsz"><label for="fs">حجم الخط المكبّر</label><input id="fs" type="range" min="22" max="56" value="${S.fontSize}"></div>
     <h3>ترجمة معاني القرآن</h3><button class="btn wide" data-a="trlang"></button>
@@ -311,6 +347,8 @@ function more() {
   const f = $('input[type=file]', l.n)
   $('[data-a=imp]', l.n).onclick = () => f.click()
   f.onchange = async () => { try { importData(await f.files[0].text()); theme(); M.refreshMarks(); M.relayout(); l.close(); toast('استُرجعت النسخة') } catch { toast('هذا الملف ليس نسخة من البرنامج') } }
+  const cur = UILANGS.find((x) => x.c === (S.lang || 'ar')); $('[data-a=uilang]', l.n).textContent = cur.native + ' · ' + cur.en
+  $('[data-a=uilang]', l.n).onclick = uiLangPicker
   const trBtn = $('[data-a=trlang]', l.n), trLabel = () => { trBtn.textContent = S.trans ? `ترجمة المعاني: ${langByCode[S.trans].ar}` : 'اختر لغة لترجمة المعاني' }; trLabel()
   trBtn.onclick = () => transPicker(trLabel)
   $('[data-a=donate]', l.n).onclick = donate
@@ -322,8 +360,9 @@ function more() {
 }
 const keepAwake = (force) => (S.awake || force ? KeepAwake.keepAwake() : KeepAwake.allowSleep()).catch(() => {})
 
-await loadStore(); theme(); matchMedia('(prefers-color-scheme:dark)').addEventListener('change', theme)
+await loadStore(); theme(); applyLangDir(); matchMedia('(prefers-color-scheme:dark)').addEventListener('change', theme)
 await Promise.all([Qr.loadQuran(), document.fonts.load('40px Hafs', 'بِسۡمِ')])
+if (!S.lang) await new Promise((res) => langScreen(res))
 shell(); keepAwake()
 if (!S.accepted) gate(() => {})
 if (native) App.addListener('backButton', () => { if (R.reciting()) return R.end(); if (!back()) App.exitApp() })
