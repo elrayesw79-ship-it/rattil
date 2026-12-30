@@ -12,7 +12,7 @@ const DEFAULTS = {
   fixVoice: 'husary',      // husary | muallim
   level: 'pron',           // ما يوقف عنده: words | pron (الحركات والحروف) | tajweed
   hide: false, micTip: false,
-  tafsir: 'muyassar', awake: true,
+  tafsir: 'muyassar', awake: true, trans: '',
   accepted: false,
   bookmarks: [], notes: {}, khatmas: [], mistakes: {}, dhikr: {}, downloads: {}, sessions: [],
 }

@@ -87,3 +87,11 @@ a{color:inherit}
 .agree{display:flex;align-items:center;gap:12px;margin:16px 2px;cursor:pointer;text-align:start;line-height:1.5}
 .agree input{width:26px;height:26px;flex:none;accent-color:var(--lapis)}
 #enter:disabled{opacity:.45}
+/* ترجمة المعاني في ورقة الآية */
+.trans{margin:10px 0 4px}
+.trans-add{width:100%;color:var(--lapis);border-color:var(--lapis)}
+.trans-h{display:flex;justify-content:space-between;align-items:center;color:var(--dim);font-size:13px;margin-bottom:4px}
+.trans-t{margin:0;font-size:17px;line-height:1.8;background:var(--sel);border-radius:10px;padding:10px 14px}
+.trans-by{display:block;color:var(--dim);font-size:12px;margin-top:4px}
+.link{color:var(--lapis);font-weight:600;font-size:13px}
+.tlist b{font-weight:500}.tlist em{margin-inline-start:auto}.tlist em .ic{width:20px;height:20px;color:var(--green)}

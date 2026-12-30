@@ -16,6 +16,8 @@ import * as M from './mushaf.js'
 import * as A from './audio.js'
 import * as R from './recite.js'
 import { BOOKS, read, meaning } from './tafsir.js'
+import { LANGS, langByCode } from './i18n.js'
+import { translate, loadLang } from './translation.js'
 
 const DONATE = 'https://www.paypal.me/WElrayes'
 const COPYRIGHT = 'جميع الحقوق محفوظة \u00a9 د. وائل الريس \u0662\u0660\u0662\u0666'
@@ -84,10 +86,19 @@ function ayahSheet(i, pos) {
   const has = () => S.bookmarks.find((b) => b.i === i)
   const l = sheet(ref(i), '', { onclose: () => { if (!A.player.on) { M.view.sel = -1; M.paint() } } })
   l.body.innerHTML = `<div class="acts"><button data-a="play">${icon('play')}استمع</button><button data-a="fix">${icon('mic')}صحّح من هنا</button><button data-a="mark">${icon('mark')}علامة</button><button data-a="note">${icon('note')}ملاحظة</button><button data-a="share">${icon('share')}مشاركة</button></div>
-    <div class="slot"></div><div class="mean" hidden></div>
+    <div class="slot"></div><div class="mean" hidden></div><div class="trans"></div>
     <div class="tabs" role="tablist">${Object.entries(BOOKS).map(([k, b]) => `<button role="tab" data-b="${k}">${b.n}</button>`).join('')}</div><div class="taf" tabindex="0"></div>
     <div class="row"><button class="btn" data-a="prev">الآية السابقة</button><button class="btn" data-a="next">الآية التالية</button></div>`
   const slot = $('.slot', l.n), taf = $('.taf', l.n)
+  const tr = $('.trans', l.n)
+  async function showTrans() {
+    if (!S.trans) { tr.innerHTML = `<button class="btn trans-add" data-a="tr">${icon('book')}أظهر ترجمة المعاني بلغتك</button>`; return }
+    const L = langByCode[S.trans]
+    tr.innerHTML = `<div class="trans-h"><span>ترجمة المعاني · ${esc(L.ar)}</span><button class="link" data-a="tr">تغيير</button></div><p class="trans-t" dir="${L.dir}" lang="${L.c}">…</p><small class="trans-by">${esc(L.by)}</small>`
+    try { const t = await translate(S.trans, i); if (S.trans) $('.trans-t', tr).textContent = t || '—' }
+    catch { const p = $('.trans-t', tr); if (p) p.innerHTML = '<span class="dim">تعذّر جلب الترجمة أول مرة. اتصل بالإنترنت ثم أعد فتح الآية؛ بعدها تعمل دون اتصال.</span>' }
+  }
+  showTrans()
   const show = async (b) => {
     save({ tafsir: b }); l.n.querySelectorAll('[data-b]').forEach((x) => { const on = x.dataset.b === b; x.setAttribute('aria-selected', on); on && x.scrollIntoView({ block: 'nearest', inline: 'center' }) })
     taf.dataset.b = b; taf.textContent = 'تحميل'
@@ -100,6 +111,7 @@ function ayahSheet(i, pos) {
   l.n.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-b]'); if (b) return show(b.dataset.b)
     const a = e.target.closest('[data-a]')?.dataset.a
+    if (a === 'tr') return transPicker(() => showTrans())
     if (a === 'play') { l.close(); listenSheet(i, i) }
     if (a === 'fix') { l.close(); reciteSheet(i) }
     if (a === 'next' || a === 'prev') { const n = i + (a === 'next' ? 1 : -1); if (n >= 0 && n < Q.ayahs) { l.close(); M.goAyah(n); ayahSheet(n, -1) } }
@@ -242,6 +254,17 @@ function donate() {
     <p class="dim">يفتح صفحة PayPal في المتصفح. لا يجمع التطبيق أي بيانات دفع.</p>`)
   $('[data-go]', l.n).onclick = () => { l.close(); openLink(DONATE) }
 }
+// ---- اختيار لغة ترجمة المعاني
+function transPicker(onPick) {
+  const rows = [['', 'بلا ترجمة', 'النص العربي وحده']].concat(LANGS.map((l) => [l.c, `${l.native} · ${l.ar}`, l.by]))
+  const l = sheet('لغة ترجمة المعاني', `<p class="dim">تُجلب الترجمة أول مرة من الإنترنت ثم تعمل دون اتصال. الترجمات منشورة لمترجمين معتمدين.</p>
+    <ul class="list idx tlist">${rows.map(([c, n, by]) => `<li><button data-c="${c}"><b>${esc(n)}</b>${by ? `<small>${esc(by)}</small>` : ''}${S.trans === c ? `<em>${icon('check')}</em>` : ''}</button></li>`).join('')}</ul>`)
+  l.n.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-c]'); if (!b) return
+    save({ trans: b.dataset.c }); if (b.dataset.c) loadLang(b.dataset.c).catch(() => {})
+    l.close(); onPick?.()
+  })
+}
 // ---- شاشة الأحكام والشروط (تظهر أول مرة) ----
 function gate(done) {
   const g = el(`<div class="gate" role="dialog" aria-modal="true" aria-label="الأحكام والشروط">
@@ -277,16 +300,19 @@ function more() {
   const l = screen('المزيد', `<div class="by"><img src="./icon.svg" alt="" width="64" height="64"><div><b>رتّل</b><span>قام على هذا العمل</span><strong>د. وائل الريس</strong><em class="dua">${DUA}</em></div></div><button class="btn donate-row" data-a="donate">${icon('heart')}تبرّع لدعم التطبيق (اختياري)</button><h3>المظهر</h3>${seg('theme', S.theme, [['auto', 'تلقائي'], ['day', 'نهاري'], ['night', 'ليلي']])}
     <h3>عرض المصحف</h3>${seg('view', S.view, [['page', 'كصفحة المصحف'], ['flow', 'خط مكبّر']])}
     <div class="pick" id="fsz"><label for="fs">حجم الخط المكبّر</label><input id="fs" type="range" min="22" max="56" value="${S.fontSize}"></div>
+    <h3>ترجمة معاني القرآن</h3><button class="btn wide" data-a="trlang"></button>
     <h3>إبقاء الشاشة مضاءة أثناء القراءة</h3>${seg('awake', S.awake, [['true', 'نعم'], ['false', 'لا']])}
     <hr>${FIX()}<hr>
     <h3>آخر جلسات التصحيح</h3>${S.sessions.length ? `<ul class="list plain">${S.sessions.slice(0, 10).map((s) => `<li>${ref(s.from)} إلى ${ref(s.to)}<small>${num(s.words)} كلمة، الأخطاء: ${num(s.bad)}، ${new Date(s.t).toLocaleDateString('ar-EG')}</small></li>`).join('')}</ul>` : '<p class="dim">تظهر هنا جلساتك بعد أول تلاوة.</p>'}
     <h3>نسخة احتياطية</h3><p class="dim">العلامات والملاحظات والختمات وسجل الأخطاء محفوظة على جهازك فقط.</p><div class="row"><button class="btn" data-a="exp">احفظ نسخة</button><button class="btn" data-a="imp">استرجع نسخة</button><input type="file" accept="application/json,.json" hidden></div>
-    <h3>عن البرنامج</h3><p class="dim">نص المصحف برواية حفص عن عاصم وخطه من مجمع الملك فهد لطباعة المصحف الشريف، عبر Quran.ws. الصوت من EveryAyah وتوقيت كلماته من quran-align (CC BY 4.0). التفاسير من مكتبة QUL. الأذكار من حصن المسلم. محرك التصحيح Tilawa (MIT)، ونصه المرجعي من <a href="https://tanzil.net" target="_blank" rel="noopener">Tanzil</a> (CC BY 3.0). صوتك يُعالج داخل الهاتف ولا يُرسل إلى أي جهة.</p><p class="cr">${COPYRIGHT}</p>`)
+    <h3>عن البرنامج</h3><p class="dim">ترجمة المعاني بلغات العالم من ترجمات منشورة لمترجمين معتمدين عبر مشروع quran-api. نص المصحف برواية حفص عن عاصم وخطه من مجمع الملك فهد لطباعة المصحف الشريف، عبر Quran.ws. الصوت من EveryAyah وتوقيت كلماته من quran-align (CC BY 4.0). التفاسير من مكتبة QUL. الأذكار من حصن المسلم. محرك التصحيح Tilawa (MIT)، ونصه المرجعي من <a href="https://tanzil.net" target="_blank" rel="noopener">Tanzil</a> (CC BY 3.0). صوتك يُعالج داخل الهاتف ولا يُرسل إلى أي جهة.</p><p class="cr">${COPYRIGHT}</p>`)
   bindSeg(l.n, (k) => { if (k === 'theme') theme(); if (k === 'view') M.relayout(); if (k === 'awake') keepAwake() })
   $('#fs', l.n).onchange = (e) => { save({ fontSize: +e.target.value, view: 'flow' }); M.relayout(); l.n.querySelectorAll('[data-s=view] button').forEach((b) => b.setAttribute('aria-checked', b.dataset.v === 'flow')) }
   const f = $('input[type=file]', l.n)
   $('[data-a=imp]', l.n).onclick = () => f.click()
   f.onchange = async () => { try { importData(await f.files[0].text()); theme(); M.refreshMarks(); M.relayout(); l.close(); toast('استُرجعت النسخة') } catch { toast('هذا الملف ليس نسخة من البرنامج') } }
+  const trBtn = $('[data-a=trlang]', l.n), trLabel = () => { trBtn.textContent = S.trans ? `ترجمة المعاني: ${langByCode[S.trans].ar}` : 'اختر لغة لترجمة المعاني' }; trLabel()
+  trBtn.onclick = () => transPicker(trLabel)
   $('[data-a=donate]', l.n).onclick = donate
   $('[data-a=exp]', l.n).onclick = async () => {
     const n = 'rattil-backup.json'
